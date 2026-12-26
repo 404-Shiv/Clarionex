@@ -13,7 +13,7 @@ def normalize_column_name(name: str) -> str:
     name = re.sub(r'[^a-z0-9_]', '_', name)
     name = re.sub(r'_+', '_', name)
     name = name.strip('_')
-    return name
+    return name or "column"
 
 
 def clean_dataframe(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
@@ -62,9 +62,9 @@ def clean_dataframe(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     for col in df.columns:
         if df[col].dtype == 'object':
             try:
-                converted = pd.to_datetime(df[col], infer_datetime_format=True, errors='coerce')
+                converted = pd.to_datetime(df[col], errors='coerce')
                 # If more than 50% parsed successfully, treat as date
-                if converted.notna().sum() / len(converted) > 0.5:
+                if converted.notna().sum() / max(len(converted), 1) > 0.5:
                     df[col] = converted
                     report["type_conversions"].append({"column": col, "to": "datetime"})
             except Exception:
@@ -93,7 +93,7 @@ def clean_dataframe(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
                 if pd.api.types.is_numeric_dtype(df[col]):
                     df[col] = df[col].fillna(0)
                 elif pd.api.types.is_datetime64_any_dtype(df[col]):
-                    df[col] = df[col].fillna(method='bfill')
+                    df[col] = df[col].bfill()
                 else:
                     df[col] = df[col].fillna("Unknown")
         report["missing_values_filled"] = total_missing
