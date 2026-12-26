@@ -29,11 +29,12 @@ def detect_metadata(df: pd.DataFrame) -> dict:
     # Build column statistics
     column_stats = {}
     for col in numeric_columns:
+        valid = df[col].dropna()
         column_stats[col] = {
             "type": "numeric",
-            "min": float(df[col].min()) if not df[col].empty else 0,
-            "max": float(df[col].max()) if not df[col].empty else 0,
-            "mean": float(df[col].mean()) if not df[col].empty else 0,
+            "min": float(valid.min()) if not valid.empty else 0.0,
+            "max": float(valid.max()) if not valid.empty else 0.0,
+            "mean": float(valid.mean()) if not valid.empty else 0.0,
             "nulls": int(df[col].isnull().sum()),
         }
     for col in categorical_columns:
@@ -45,10 +46,11 @@ def detect_metadata(df: pd.DataFrame) -> dict:
             "nulls": int(df[col].isnull().sum()),
         }
     for col in date_columns:
+        valid = df[col].dropna()
         column_stats[col] = {
             "type": "date",
-            "min": str(df[col].min()),
-            "max": str(df[col].max()),
+            "min": str(valid.min()) if not valid.empty else None,
+            "max": str(valid.max()) if not valid.empty else None,
             "nulls": int(df[col].isnull().sum()),
         }
 
