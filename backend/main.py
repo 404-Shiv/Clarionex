@@ -13,6 +13,8 @@ from cleaning import clean_dataframe
 from metadata import detect_metadata
 from chart_engine import suggest_charts, generate_chart
 
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB limit
+
 app = FastAPI(
     title="Clarionex API",
     description="Infrastructure for Insight – Automated Data Visualization",
@@ -39,13 +41,16 @@ _state = {
 @app.post("/upload")
 async def upload_file(file: UploadFile = File(...)):
     """Upload a CSV file, clean it, and return metadata."""
-    if not file.filename.endswith(".csv"):
+    filename = file.filename or ""
+    if not filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Only CSV files are accepted.")
 
     try:
-        contents = await file.read()
+        contents = await file.read(MAX_UPLOAD_BYTES + 1)
+        if len(contents) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="CSV file exceeds the 20 MB limit.")
         df = None
-        for enc in ("utf-8", "latin-1", "cp1252", "utf-8-sig"):
+        for enc in ("utf-8-sig", "utf-8", "latin-1", "cp1252"):
             try:
                 df = pd.read_csv(io.BytesIO(contents), encoding=enc)
                 break
@@ -53,6 +58,8 @@ async def upload_file(file: UploadFile = File(...)):
                 continue
         if df is None:
             raise ValueError("Could not decode CSV with any supported encoding.")
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to parse CSV: {str(e)}")
 
@@ -72,7 +79,7 @@ async def upload_file(file: UploadFile = File(...)):
 
     return {
         "status": "success",
-        "filename": file.filename,
+        "filename": filename,
         "cleaning_report": cleaning_report,
         "metadata": meta,
     }
